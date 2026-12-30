@@ -149,7 +149,7 @@ Get the module at a release from the Registry page or the repository's tags:
 ```bash
 git clone https://github.com/makeplane/terraform-aws-plane.git
 cd terraform-aws-plane
-git checkout <release-tag>   # for example v1.0.0-rc.1
+git checkout <release-tag>   # for example v1.0.0-rc.2
 cd examples/complete
 ```
 

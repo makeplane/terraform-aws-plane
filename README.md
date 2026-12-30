@@ -33,7 +33,7 @@ provider "helm" {
 
 module "plane" {
   source  = "makeplane/plane/aws"
-  version = "1.0.0-rc.1" # a release candidate needs its exact version
+  version = "1.0.0-rc.2" # a release candidate needs its exact version
 
   name       = "plane"
   domain     = "plane.example.com"    # can't change after the install
@@ -46,7 +46,7 @@ Terraform state holds generated passwords and keys, so keep it in a private, enc
 (45 to 75 minutes), create the DNS records from the module's `dns_records` output, then open `https://<domain>`.
 
 The [deployment guide](https://github.com/makeplane/terraform-aws-plane/blob/main/docs/deployment-guide.md) covers every
-step. This version installs Plane v4.2.1 by default.
+step. This version installs Plane v4.3.0 by default.
 
 ## Documentation
 

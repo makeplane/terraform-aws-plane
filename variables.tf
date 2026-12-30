@@ -37,7 +37,7 @@ variable "deployment_mode" {
 variable "plane_version" {
   description = "Plane release to install (chart planeVersion). Plane AI (enable_components.pi, either pi.provider) needs v4.2.0 or later. Release tags are checked at plan; other tags aren't."
   type        = string
-  default     = "v4.2.1"
+  default     = "v4.3.0"
   nullable    = false
 
   validation {
@@ -54,7 +54,7 @@ variable "plane_version" {
 variable "chart_version" {
   description = "plane-enterprise Helm chart version. Needs 3.11.3 or later (configurable email Service)."
   type        = string
-  default     = "4.0.3"
+  default     = "4.1.0"
   nullable    = false
 }
 
