@@ -234,8 +234,7 @@ all with their defaults.
 
 ### Alternative: use the repository
 
-If you can't use the Registry, or want every input ready to uncomment, clone the repository at a release and work in the
-complete example:
+If you want every input ready to uncomment, clone the repository at a release and work in the complete example:
 
 ```bash
 git clone https://github.com/makeplane/terraform-aws-plane.git
@@ -247,9 +246,11 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 
 Set your state bucket in `backend.hcl`, and everything else in `terraform.tfvars`: the settings have the same names as in
-the module block, plus `region`. The outputs above are already there.
+the module block, plus `region`. The outputs above are already there. The example calls the module from the Registry too:
+pin its `version` in `main.tf`.
 
-Your own configuration can also use the Git source instead of the Registry, without `version`:
+**If you can't use the Registry,** set `source = "../../"` in the example's `main.tf` and remove `version`: it then uses
+the release you checked out. In your own configuration, use the Git source, also without `version`:
 `source = "git::https://github.com/makeplane/terraform-aws-plane.git?ref=<release-tag>"`.
 
 ### Common optional settings
