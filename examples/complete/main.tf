@@ -17,8 +17,9 @@ provider "helm" {
 }
 
 module "plane" {
-  # Outside this repository: source = "makeplane/plane/aws", version = "1.0.0-rc.2"
-  source = "../../"
+  # To use the code in this repository instead, set source = "../../" and remove version.
+  source  = "makeplane/plane/aws"
+  version = "~> 1.0" # pin an exact version in production
 
   # Every input passed through as is: set values in terraform.tfvars; unset means the module default.
   name                                 = var.name

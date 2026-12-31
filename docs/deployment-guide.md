@@ -45,7 +45,7 @@ Plan for about two hours. Most of that is waiting for AWS to create resources.
   ([section 5](#5-configure) explains the alternative).
 - Passwords and keys are generated for you and stored in AWS Secrets Manager.
 
-Every size above can be changed in `terraform.tfvars`.
+Every size above can be changed in the module's settings ([section 5](#5-configure)).
 
 ## 2. Before you start
 
@@ -116,7 +116,7 @@ PEM).
 - Create it in the **same AWS account and region** as Plane.
 - Use the default `aws/secretsmanager` encryption key (after the first apply, this module's KMS key also works).
   Secrets encrypted with other KMS keys can't be read.
-- Use its **full ARN** in `terraform.tfvars`.
+- Use its **full ARN** in the module's settings.
 - One certificate can serve both web and email if it lists both names, for example `plane.example.com` and
   `intake.plane.example.com`.
 
@@ -144,26 +144,11 @@ New S3 buckets are encrypted by default. You can also use an existing bucket tha
 
 ## 5. Configure
 
-Get the module at a release from the Registry page or the repository's tags:
+Create an empty directory for your configuration and keep it in version control. It holds two files.
 
-```bash
-git clone https://github.com/makeplane/terraform-aws-plane.git
-cd terraform-aws-plane
-git checkout <release-tag>   # for example v1.0.0-rc.2
-cd examples/complete
-```
-
-To call the module from your own configuration instead, use `source = "makeplane/plane/aws"` with a `version`, or
-`source = "git::https://github.com/makeplane/terraform-aws-plane.git?ref=<release-tag>"`.
-
-Point Terraform at your state bucket:
-
-```bash
-cp backend.hcl.example backend.hcl
-```
+**1. `backend.hcl`** points Terraform at your state bucket:
 
 ```hcl
-# backend.hcl
 bucket       = "<state-bucket>"
 key          = "plane/terraform.tfstate"
 region       = "<region>"
@@ -171,37 +156,102 @@ encrypt      = true
 use_lockfile = true
 ```
 
-Create your settings file:
+**2. `main.tf`** calls the module from the Terraform Registry. Set the required values and the lines for your option:
+
+```hcl
+terraform {
+  required_version = ">= 1.10"
+  backend "s3" {}
+}
+
+locals {
+  region = "us-east-1"
+}
+
+provider "aws" {
+  region = local.region
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = module.plane.cluster_endpoint
+    cluster_ca_certificate = base64decode(module.plane.cluster_certificate_authority_data)
+    exec = {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", module.plane.cluster_name, "--region", local.region]
+    }
+  }
+}
+
+module "plane" {
+  source  = "makeplane/plane/aws"
+  version = "1.0.0" # the exact release you install
+
+  name   = "plane"             # prefix for all resources, 3–20 characters; never change it
+  domain = "plane.example.com" # never change it
+
+  # Who can reach the Kubernetes API (Terraform needs it during the apply). Use your network's ranges.
+  cluster_endpoint_public_access_cidrs = ["203.0.113.0/24"]
+
+  # Option A.1: Let's Encrypt
+  ingress    = { mode = "automated" }
+  acme_email = "ops@example.com" # Let's Encrypt account email, for expiry notices
+
+  # Option A.2: your certificate (instead of the A.1 lines)
+  # ingress = { mode = "automated", tls_certificate_secret_arn = "arn:aws:secretsmanager:<region>:<account>:secret:plane/web-tls-..." }
+
+  # Option B: bring your own ingress. Remove the A.1 lines.
+
+  # Optional: your email certificate (any option)
+  # email = { certificate_secret_arn = "arn:aws:secretsmanager:<region>:<account>:secret:plane/mail-tls-..." }
+}
+
+# The next steps in this guide read these.
+output "configure_kubectl" {
+  value = module.plane.configure_kubectl
+}
+
+output "dns_records" {
+  value = module.plane.dns_records
+}
+
+output "rabbitmq_endpoint" {
+  value = module.plane.rabbitmq_endpoint
+}
+```
+
+**Pin an exact version in production.** Terraform's lock file records provider versions, not module versions. With a
+range such as `~> 1.0`, a fresh `terraform init` (in CI, for example) can pick up a newer 1.x release, and a newer module
+release can also upgrade Plane. With an exact version, you choose when to upgrade ([section 10](#10-day-2-operations)).
+
+Every setting in this guide is an input of the `module "plane"` block. [Inputs and outputs](inputs-outputs.md) lists them
+all with their defaults.
+
+### Alternative: use the repository
+
+If you want every input ready to uncomment, clone the repository at a release and work in the complete example:
 
 ```bash
+git clone https://github.com/makeplane/terraform-aws-plane.git
+cd terraform-aws-plane
+git checkout <release-tag>   # for example v1.0.0
+cd examples/complete
+cp backend.hcl.example backend.hcl
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-`terraform.tfvars` is the only file you edit. `terraform.tfvars.example` lists every setting with its default. Set the
-required values and the block for your option:
+Set your state bucket in `backend.hcl`, and everything else in `terraform.tfvars`: the settings have the same names as in
+the module block, plus `region`. The outputs above are already there. The example calls the module from the Registry too:
+pin its `version` in `main.tf`.
 
-```hcl
-region = "us-east-1"
-name   = "plane"             # prefix for all resources, 3–20 characters; never change it
-domain = "plane.example.com" # never change it
+**If you can't use the Registry,** set `source = "../../"` in the example's `main.tf` and remove `version`: it then uses
+the release you checked out. In your own configuration, use the Git source, also without `version`:
+`source = "git::https://github.com/makeplane/terraform-aws-plane.git?ref=<release-tag>"`.
 
-# Who can reach the Kubernetes API (Terraform needs it during the apply). Use your network's ranges.
-cluster_endpoint_public_access_cidrs = ["203.0.113.0/24"]
+### Common optional settings
 
-# Option A.1: Let's Encrypt
-ingress    = { mode = "automated" }
-acme_email = "ops@example.com" # Let's Encrypt account email, for expiry notices
-
-# Option A.2: your certificate (instead of the A.1 lines)
-# ingress = { mode = "automated", tls_certificate_secret_arn = "arn:aws:secretsmanager:<region>:<account>:secret:plane/web-tls-..." }
-
-# Option B: bring your own ingress. Set nothing here.
-
-# Optional: your email certificate (any option)
-# email = { certificate_secret_arn = "arn:aws:secretsmanager:<region>:<account>:secret:plane/mail-tls-..." }
-```
-
-**Common optional settings.** For objects, set only the fields you change.
+For objects, set only the fields you change.
 
 | Setting | Example | Effect |
 |---|---|---|
@@ -319,11 +369,10 @@ kubectl -n plane get externalsecret plane-web-tls   # STATUS SecretSynced
 3. **Generate Plane's routes** for your controller from the exact values this installation uses:
    ```bash
    helm repo add plane https://helm.plane.so/
-   terraform output -raw plane_helm_values > plane-values.yaml
+   helm get values plane -n plane -o yaml > plane-values.yaml
    ```
    Then run the command for your controller. Use the chart version this installation uses (`chart_version` in
-   `terraform.tfvars.example`, or your override). If you set `plane_values`, save it to a file and add it as a second
-   `-f`.
+   [Inputs and outputs](inputs-outputs.md), or your override).
 
    **Traefik:**
    ```bash
@@ -366,19 +415,19 @@ kubectl -n plane get externalsecret plane-web-tls   # STATUS SecretSynced
 1. Open `https://<your domain>` and complete the setup: create the first admin account and your workspace.
 2. Activate your Plane licence key, following the activation steps in Plane's documentation.
 3. Configure outgoing email (SMTP) and single sign-on in the instance admin panel at
-   `https://<your domain>/god-mode/`. Plane AI's models come from `terraform.tfvars` (`pi`), not the admin panel.
+   `https://<your domain>/god-mode/`. Plane AI's models come from the module's `pi` setting, not the admin panel.
 
 **Inbound email:** once the MX record resolves, mail sent to your intake addresses becomes work items. The email load
 balancer accepts mail from any sender on ports 25, 465 and 587, as a mail server must.
 
 ## 10. Day-2 operations
 
-Always change the installation through `terraform.tfvars`, then `terraform plan` and `terraform apply`. Review the plan
+Always change the installation through the module's settings, then `terraform plan` and `terraform apply`. Review the plan
 before applying.
 
 | Task | How |
 |---|---|
-| Upgrade Plane | Use the new module release: set the new module `version` (or check out the new tag if you use the example directly), then `terraform init -upgrade`, plan and apply. Read the release notes first. Migrations and search indexes run automatically. Option B: regenerate and re-apply your routes. |
+| Upgrade Plane | Use the new module release: set the new module `version` (or check out the new tag if you work in the clone), then `terraform init -upgrade`, plan and apply. Read the release notes first. Migrations and search indexes run automatically. Option B: regenerate and re-apply your routes. |
 | Upgrade PostgreSQL (major) | Take a snapshot, then set `postgres = { engine_version = "<new version>", apply_immediately = true }`, plan and apply: the module creates the new parameter group first, upgrades the database in place (minutes of downtime) and removes the old group. See [Operations](operations.md#upgrading-postgresql-to-a-new-major-version). |
 | More capacity | Add nodes in AWS, up to `max_size` (see the node count note below), and Plane replicas through `plane_values`, for example `plane_values = "services: { api: { replicas: 4 }, worker: { replicas: 4 } }"`. |
 | Send files through Plane's api, or stop | Set `use_storage_proxy`, then plan and apply. The bucket and its files don't change. Size the api and your ingress's limit first (section 5). |
@@ -408,7 +457,7 @@ This deletes Plane and all its data.
    (`kubectl -n plane delete -f plane-routes.yaml`, then uninstall the controller). A leftover load balancer stops the
    VPC from being deleted.
 2. Turn off the database's deletion protection, and allow deleting the uploads bucket with its files. Without these,
-   `terraform destroy` stops with an error. In `terraform.tfvars`:
+   `terraform destroy` stops with an error. In the module's settings:
    ```hcl
    postgres             = { deletion_protection = false }
    bucket_force_destroy = true

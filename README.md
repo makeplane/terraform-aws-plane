@@ -33,7 +33,7 @@ provider "helm" {
 
 module "plane" {
   source  = "makeplane/plane/aws"
-  version = "1.0.0-rc.2" # a release candidate needs its exact version
+  version = "~> 1.0"
 
   name       = "plane"
   domain     = "plane.example.com"    # can't change after the install
