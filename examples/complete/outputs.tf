@@ -23,11 +23,6 @@ output "dns_records" {
   value       = module.plane.dns_records
 }
 
-output "plane_helm_values" {
-  description = "Chart values the module generated (YAML, no secret values)."
-  value       = module.plane.plane_helm_values
-}
-
 output "rabbitmq_endpoint" {
   description = "Amazon MQ endpoint. Its first part is the broker ID, needed to delete the broker's log groups."
   value       = module.plane.rabbitmq_endpoint
